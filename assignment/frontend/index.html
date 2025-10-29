@@ -1,0 +1,68 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Tasks Demo</title></head><body>
+<h2>Simple Tasks App</h2>
+<div id="auth">
+  <h3>Register</h3>
+  <input id="rname" placeholder="name"><input id="remail" placeholder="email"><input id="rpass" placeholder="password">
+  <button id="reg">Register</button>
+  <h3>Login</h3>
+  <input id="lemail" placeholder="email"><input id="lpass" placeholder="password">
+  <button id="login">Login</button>
+</div>
+
+<div id="app" style="display:none">
+  <p id="who"></p><button id="logout">Logout</button>
+  <h4>Create Task</h4>
+  <input id="title" placeholder="title"><input id="desc" placeholder="description"><button id="add">Add</button>
+  <h4>Tasks</h4><ul id="tasks"></ul>
+</div>
+
+<script>
+const API = 'http://localhost:5000/api/v1';
+const tokenKey = 'jwt';
+function authHeaders(){ return { 'Content-Type':'application/json', 'Authorization': 'Bearer '+localStorage.getItem(tokenKey) }; }
+
+async function register(){ 
+  const r = await fetch(API+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ name:document.getElementById('rname').value, email:document.getElementById('remail').value, password:document.getElementById('rpass').value })});
+  const j = await r.json(); if (r.ok){ localStorage.setItem(tokenKey,j.token); showApp(j.user); } else alert(JSON.stringify(j));
+}
+async function login(){
+  const r = await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ email:document.getElementById('lemail').value, password:document.getElementById('lpass').value })});
+  const j = await r.json(); if (r.ok){ localStorage.setItem(tokenKey,j.token); showApp(j.user); } else alert(JSON.stringify(j));
+}
+async function fetchTasks(){
+  const r = await fetch(API+'/tasks',{ headers: authHeaders() }); const j = await r.json();
+  const ul = document.getElementById('tasks'); ul.innerHTML=''; if (!r.ok) return alert(JSON.stringify(j));
+  j.forEach(t=> {
+    const li = document.createElement('li');
+    li.innerHTML = `<b>${t.title}</b> - ${t.description || ''} <button data-id="${t._id}">Delete</button>`;
+    li.querySelector('button').onclick = ()=> deleteTask(t._id);
+    ul.appendChild(li);
+  });
+}
+async function addTask(){
+  const t = document.getElementById('title').value;
+  const d = document.getElementById('desc').value;
+  const r = await fetch(API+'/tasks', { method:'POST', headers: authHeaders(), body: JSON.stringify({ title:t, description:d })});
+  const j = await r.json(); if (r.ok) { document.getElementById('title').value=''; fetchTasks(); } else alert(JSON.stringify(j));
+}
+async function deleteTask(id){
+  const r = await fetch(API+'/tasks/'+id, { method:'DELETE', headers: authHeaders() });
+  if (r.ok) fetchTasks(); else alert(JSON.stringify(await r.json()));
+}
+function showApp(user){
+  document.getElementById('auth').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('who').textContent = 'You: '+(user?.name || 'user') + ' ('+(user?.role||'user')+')';
+  fetchTasks();
+}
+document.getElementById('reg').onclick = register;
+document.getElementById('login').onclick = login;
+document.getElementById('add').onclick = addTask;
+document.getElementById('logout').onclick = ()=>{ localStorage.removeItem(tokenKey); location.reload(); };
+
+if (localStorage.getItem(tokenKey)) showApp({ name:'You', role:'user' });
+</script>
+</body></html>
